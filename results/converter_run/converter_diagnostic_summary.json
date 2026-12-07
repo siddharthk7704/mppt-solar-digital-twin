@@ -1,0 +1,35 @@
+{
+  "seed": 42,
+  "fault_injection_times_s": {
+    "Cin_fault": 4.810890415965769,
+    "L_degradation": 6.827500072434707,
+    "Cout_fault": 6.061978796339918
+  },
+  "first_detection_times_s": {
+    "Cin_fault": 4.966,
+    "L_degradation": 7.218000000000001,
+    "Cout_fault": 6.195
+  },
+  "detection_latency_ms": {
+    "Cin_fault": 155.10958403423115,
+    "L_degradation": 390.49992756529406,
+    "Cout_fault": 133.02120366008197
+  },
+  "healthy_calibration_window_s": [
+    2.0,
+    3.0
+  ],
+  "healthy_calibration_windows": 1000,
+  "persistence_windows": 3,
+  "diagnostic_window_ms": 1.0,
+  "final_controller_gains": {
+    "Kp_v": 0.24000000000000005,
+    "Ki_v": 24.999848208513825,
+    "Kp_i": 0.12279907929535179
+  },
+  "active_faults_at_end": [
+    "Cin_fault",
+    "L_degradation"
+  ],
+  "scope": "one seeded simplified converter simulation; not field validation"
+}

@@ -1,0 +1,24 @@
+{
+  "detector_unit_tests": {
+    "return_code": 0,
+    "passed": true
+  },
+  "detector_monte_carlo": {
+    "return_code": 0,
+    "passed": true
+  },
+  "mppt_benchmark": {
+    "return_code": 0,
+    "passed": true
+  },
+  "converter_fault_simulation": {
+    "return_code": 0,
+    "passed": true
+  },
+  "iot_telemetry_export": {
+    "return_code": 0,
+    "passed": true,
+    "source": "actual converter diagnostic time-series CSV"
+  },
+  "overall": "PASS"
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "Scenario": "Uniform",
+    "Std_Eff": 99.94591030088974,
+    "Fuzzy_Eff": 99.94591030088974,
+    "Improvement": 0.0,
+    "Steps": 27
+  },
+  {
+    "Scenario": "Partial shade",
+    "Std_Eff": 85.11380770624983,
+    "Fuzzy_Eff": 99.89881888102545,
+    "Improvement": 14.785011174775619,
+    "Steps": 34
+  },
+  {
+    "Scenario": "Random clouds",
+    "Std_Eff": 61.56479888699623,
+    "Fuzzy_Eff": 99.52672497924972,
+    "Improvement": 37.96192609225349,
+    "Steps": 39
+  },
+  {
+    "Scenario": "Split array",
+    "Std_Eff": 99.76677853143178,
+    "Fuzzy_Eff": 99.76677853143178,
+    "Improvement": 0.0,
+    "Steps": 26
+  }
+]

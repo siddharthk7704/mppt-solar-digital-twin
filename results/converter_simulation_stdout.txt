@@ -1,0 +1,52 @@
+
+=======================================================
+ RANDOMIZED FAULT SCENARIO GENERATED
+=======================================================
+ Cin Degradation (50%)  : 4.81 s
+ L Degradation (30%)    : 6.83 s
+ Cout Degradation (40%) : 6.06 s
+ 15A Load Spike         : 5.30 s to 5.80 s
+=======================================================
+
+--- HEALTHY BASELINE @ 3.0s --- 
+Vpv RMS: 0.001148 | IL RMS: 0.031926 | Vout RMS: 0.024438
+
+--- HEALTHY BASELINE @ 3.0s --- 
+Vpv RMS: 0.001310 | IL RMS: 0.032107 | Vout RMS: 0.024441
+
+Calibrated residual thresholds (absolute deviation from healthy median):
+  Cin_fault: baseline=0.0017409205, robust_sigma=0.0015047186, threshold=0.0090283116
+  L_degradation: baseline=0.032218791, robust_sigma=0.00082920528, threshold=0.02
+  Cout_fault: baseline=0.027232556, robust_sigma=0.00063750568, threshold=0.0038250341
+--- DEGRADED Cout @ 7.5s --- 
+Vout RMS: 0.029236
+
+--- DEGRADED Cout @ 7.5s --- 
+Vout RMS: 0.030074
+
+
+=======================================================
+ ADAPTIVE CONTROLLER BENCHMARK REPORT
+=======================================================
+Parameter    | Nominal Value | Final Value | Change (%)
+-------------------------------------------------------
+Kp_v         | 0.8000        | 0.2400      |    -70.0% 
+Ki_v         | 25.0000       | 24.9998     |     -0.0% 
+Kp_i         | 0.1500        | 0.1228      |    -18.1% 
+-------------------------------------------------------
+Fault State Distribution (Logged Steps):
+  - None           : 4172  steps (52.1%)
+  - L_degradation  : 7     steps (0.1%)
+  - Cin_fault      : 1930  steps (24.1%)
+  - Cout_fault     : 1891  steps (23.6%)
+=======================================================
+
+
+=======================================================
+ FAULT DETECTION LATENCY REPORT
+=======================================================
+ Cin_fault      : Detected in 155.1 ms
+ L_degradation  : Detected in 390.5 ms
+ Cout_fault     : Detected in 133.0 ms
+=======================================================
+

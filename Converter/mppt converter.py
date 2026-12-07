@@ -1,14 +1,14 @@
 import matplotlib
 # Fix 8: Fallback gracefully if TkAgg isn't available
-try:
-    matplotlib.use('TkAgg')
-except Exception:
-    pass
+matplotlib.use('Agg')
 
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 import os
+import sys
+import json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'diagnostics'))
 
 # Fix 5: Ensure reproducible randomized faults
 np.random.seed(42)
@@ -49,46 +49,44 @@ class DigitalTwin:
 # FAULT DETECTOR (True RMS & Hysteresis)
 # ============================================================
 class FaultDetector:
-    def __init__(self, hysteresis_limit=50):
+    """Adapter around the baseline-calibrated, multi-fault residual detector."""
+    def __init__(self, hysteresis_limit=3):
+        from fault_diagnostics_v2 import BaselineCalibratedFaultDetector
+        self._detector_class = BaselineCalibratedFaultDetector
         self.hysteresis_limit = hysteresis_limit
-        self.fault_counters = {"None": 0, "L_degradation": 0, "Cin_fault": 0, "Cout_fault": 0}
+        self._detector = None
         self.current_fault = "None"
+        self.last_newly_active = []
+        self.active_faults = []
+
+    def calibrate(self, healthy_windows):
+        self._detector = self._detector_class(
+            persistence_windows=self.hysteresis_limit,
+            clear_windows=5,
+            sigma_multiplier=6.0
+        )
+        return self._detector.calibrate(healthy_windows)
 
     def update(self, rms_v, rms_i, rms_o, enable=True):
-        if not enable:
+        if not enable or self._detector is None:
+            self.last_newly_active = []
             return "None", 0.0, [rms_v, rms_i, rms_o]
-            
-        # Optional Debugging: Uncomment to watch the micro-ripples in the console!
-        # print(f"RMS -> V: {rms_v:.5f} | I: {rms_i:.5f} | O: {rms_o:.5f}")
-            
-        faults = {"None": 0.0}
-        
-        # --- NEW MICRO-THRESHOLDS FOR 5mH BOOST TOPOLOGY ---
-        
-        # Nominal I_L RMS ripple is ~0.015A. If it goes above 0.02A, L is degrading.
-        if rms_i > 0.02:
-            faults["L_degradation"] = min(1.0, (rms_i - 0.015) / 0.02)
-            
-        if rms_v > 0.0003:  
-            faults["Cin_fault"] = min(1.0, (rms_v - 0.0002) / 0.0005)
-            
-        # Tuned Cout Threshold: Triggers at 26mV, hits max severity at 27.7mV
-        if rms_o > 0.0260:
-            faults["Cout_fault"] = min(1.0, (rms_o - 0.0260) / 0.0017)
-            
-        raw_fault = max(faults, key=faults.get)
-        
-        # Apply Hysteresis
-        for k in self.fault_counters.keys():
-            if k == raw_fault:
-                self.fault_counters[k] = min(self.hysteresis_limit, self.fault_counters[k] + 1)
-            else:
-                self.fault_counters[k] = max(0, self.fault_counters[k] - 1)
-                
-        if self.fault_counters[raw_fault] >= self.hysteresis_limit:
-            self.current_fault = raw_fault
-            
-        return self.current_fault, faults.get(self.current_fault, 0.0), [rms_v, rms_i, rms_o]
+        result = self._detector.update(
+            {"vpv": rms_v, "il": rms_i, "vout": rms_o},
+            timestamp_s=0.0
+        )
+        self.last_newly_active = result["newly_active"]
+        self.active_faults = result["active_faults"]
+        if self.active_faults:
+            self.current_fault = max(
+                self.active_faults,
+                key=lambda name: result["severity"].get(name, 0.0)
+            )
+            severity = result["severity"].get(self.current_fault, 0.0)
+        else:
+            self.current_fault = "None"
+            severity = 0.0
+        return self.current_fault, severity, [rms_v, rms_i, rms_o]
 
 # ============================================================
 # ADAPTIVE CONTROLLER (Motive-Aligned)
@@ -138,6 +136,8 @@ class AdaptiveController:
 # Fix 1: Use a relative path so it runs on any machine
 base_dir = os.path.dirname(os.path.abspath(__file__))
 file_path = os.path.join(base_dir, 'mppt_vref_profile.csv')
+if not os.path.exists(file_path):
+    file_path = os.path.join(base_dir, '..', 'mppt_vref_profile.csv')
 
 # Load the CSV exactly as you had it originally
 raw = np.loadtxt(file_path, delimiter=',', skiprows=1)
@@ -188,7 +188,7 @@ Vc_out = Vref
 intg_v = 0.0
 
 twin = DigitalTwin(L_nom, Cin_nom, Cout_nom, Vref)
-detector = FaultDetector(hysteresis_limit=100)
+detector = FaultDetector(hysteresis_limit=3)
 controller = AdaptiveController(Kp_v, Ki_v, Kp_i)
 
 FAULT_MAP = {"None": 0, "L_degradation": 1, "Cin_fault": 2, "Cout_fault": 3}
@@ -202,6 +202,7 @@ t_log = np.zeros(n_ds)
 Vpv_log, Vout_log, IL_log = np.zeros(n_ds), np.zeros(n_ds), np.zeros(n_ds)
 res_v, res_i, res_o = np.zeros(n_ds), np.zeros(n_ds), np.zeros(n_ds)
 fault_log = np.zeros(n_ds)
+active_fault_log = np.zeros((n_ds, 3), dtype=int)
 kpv_log, kiv_log, kpi_log = np.zeros(n_ds), np.zeros(n_ds), np.zeros(n_ds)
 
 # Blindfold detector during initial 1500ms startup transient
@@ -242,6 +243,8 @@ first_detection_times = {
 # MAIN SIMULATION LOOP
 # ============================================================
 sum_sq_v, sum_sq_i, sum_sq_o = 0.0, 0.0, 0.0
+healthy_baseline_windows = []
+detector_calibrated = False
 for k in range(1, n_cycles):
     t_sec = k * Ts
         
@@ -336,24 +339,32 @@ for k in range(1, n_cycles):
         # Reset accumulators for the next 1ms window
         sum_sq_v, sum_sq_i, sum_sq_o = 0.0, 0.0, 0.0
 
-        enable_faults = k > fault_enable_cycle
-            
-        # 1. Remember the old fault state before we update
-        old_fault = detector.current_fault
-            
-        # 2. Update the detector
-        fault, severity, rms = detector.update(rms_v, rms_i, rms_o, enable=enable_faults)
-        oscillatory = (rms[0] > 0.3)
+        # Calibrate using a healthy interval before any randomized fault injection.
+        if (2.0 <= t_sec < 3.0) and not detector_calibrated:
+            healthy_baseline_windows.append({
+                "vpv": rms_v, "il": rms_i, "vout": rms_o
+            })
+        if (t_sec >= 3.0) and not detector_calibrated:
+            thresholds = detector.calibrate(healthy_baseline_windows)
+            print("Calibrated residual thresholds (absolute deviation from healthy median):")
+            for name, item in thresholds.items():
+                print(f"  {name}: baseline={item.baseline_median:.8g}, "
+                      f"robust_sigma={item.robust_sigma:.8g}, "
+                      f"threshold={item.threshold:.8g}")
+            detector_calibrated = True
+
+        fault, severity, rms = detector.update(
+            rms_v, rms_i, rms_o, enable=detector_calibrated
+        )
+        oscillatory = (rms[0] > OSCILLATION_THRESHOLD)
         controller.update(fault, severity, oscillatory)
 
-        # --- THE HONEST LATENCY TRACKER ---
-        # Only record the latency if this is a BRAND NEW fault transition
-        if fault != old_fault and fault != "None":
-            if fault in first_detection_times and first_detection_times[fault] is None:
-                # Make sure we only credit the detector if it triggered AFTER the injection
-                if t_sec >= injection_times[fault]:
-                    first_detection_times[fault] = t_sec    
-
+        # Record each newly confirmed fault only after its injection timestamp.
+        for newly_detected in detector.last_newly_active:
+            if (newly_detected in first_detection_times and
+                    first_detection_times[newly_detected] is None and
+                    t_sec >= injection_times[newly_detected]):
+                first_detection_times[newly_detected] = t_sec
         idx = k // ds
         if idx < n_ds:
             t_log[idx] = t_sec * 1000
@@ -364,6 +375,9 @@ for k in range(1, n_cycles):
             res_i[idx] = r_il
             res_o[idx] = r_vout
             fault_log[idx] = FAULT_MAP.get(fault, 0)
+            active_fault_log[idx, 0] = int("Cin_fault" in detector.active_faults)
+            active_fault_log[idx, 1] = int("L_degradation" in detector.active_faults)
+            active_fault_log[idx, 2] = int("Cout_fault" in detector.active_faults)
             kpv_log[idx] = controller.Kp_v
             kiv_log[idx] = controller.Ki_v
             kpi_log[idx] = controller.Kp_i
@@ -411,6 +425,45 @@ for f_name, t_inj in injection_times.items():
         # or if it was perfectly masked by the stiff bus.
         print(f" {f_name:<15}: Not detected (or masked)")
 print("="*55 + "\n")
+# ============================================================
+# MACHINE-READABLE VALIDATION OUTPUTS
+# ============================================================
+results_dir = os.path.join(base_dir, "results")
+os.makedirs(results_dir, exist_ok=True)
+np.savetxt(
+    os.path.join(results_dir, "converter_diagnostic_timeseries.csv"),
+    np.column_stack((t_log, Vpv_log, IL_log, Vout_log, res_v, res_i, res_o,
+                     fault_log, active_fault_log, kpv_log, kiv_log, kpi_log)),
+    delimiter=",",
+    header=("time_ms,Vpv_V,IL_A,Vout_V,residual_vpv,residual_il,residual_vout,"
+            "selected_fault_code,cin_active,inductor_active,cout_active,"
+            "Kp_v,Ki_v,Kp_i"),
+    comments=""
+)
+summary = {
+    "seed": 42,
+    "fault_injection_times_s": injection_times,
+    "first_detection_times_s": first_detection_times,
+    "detection_latency_ms": {
+        name: ((first_detection_times[name]-injection_times[name])*1000
+               if first_detection_times[name] is not None else None)
+        for name in injection_times
+    },
+    "healthy_calibration_window_s": [2.0, 3.0],
+    "healthy_calibration_windows": len(healthy_baseline_windows),
+    "persistence_windows": 3,
+    "diagnostic_window_ms": 1.0,
+    "final_controller_gains": {
+        "Kp_v": float(controller.Kp_v),
+        "Ki_v": float(controller.Ki_v),
+        "Kp_i": float(controller.Kp_i)
+    },
+    "active_faults_at_end": list(detector.active_faults),
+    "scope": "one seeded simplified converter simulation; not field validation"
+}
+with open(os.path.join(results_dir, "converter_diagnostic_summary.json"), "w") as f:
+    json.dump(summary, f, indent=2)
+
 # ============================================================
 # PLOT
 # ============================================================

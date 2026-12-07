@@ -1,0 +1,8 @@
+{"timestamp_s":0.0,"pv_voltage_V":0.0,"inductor_current_A":0.0,"output_voltage_V":0.0,"fault_status":{"cin":false,"inductor":false,"cout":false}}
+{"timestamp_s":1.0,"pv_voltage_V":21.849932667181413,"inductor_current_A":2.6794405776705474,"output_voltage_V":65.11990369849472,"fault_status":{"cin":false,"inductor":false,"cout":false}}
+{"timestamp_s":2.0,"pv_voltage_V":26.499948345511967,"inductor_current_A":2.4000068575555225,"output_voltage_V":65.12622166527187,"fault_status":{"cin":false,"inductor":false,"cout":false}}
+{"timestamp_s":3.0,"pv_voltage_V":36.85166372987124,"inductor_current_A":2.2286546206198654,"output_voltage_V":65.15235473384524,"fault_status":{"cin":false,"inductor":false,"cout":false}}
+{"timestamp_s":4.0,"pv_voltage_V":35.797357728256465,"inductor_current_A":2.2780828283939374,"output_voltage_V":65.15249976696514,"fault_status":{"cin":false,"inductor":false,"cout":false}}
+{"timestamp_s":5.0,"pv_voltage_V":46.752229417942296,"inductor_current_A":1.9660797497244693,"output_voltage_V":65.15982025831157,"fault_status":{"cin":true,"inductor":false,"cout":true}}
+{"timestamp_s":6.0,"pv_voltage_V":45.09661593140473,"inductor_current_A":2.028162188375941,"output_voltage_V":65.16086941079381,"fault_status":{"cin":true,"inductor":false,"cout":true}}
+{"timestamp_s":7.0,"pv_voltage_V":47.040364776187936,"inductor_current_A":1.9426200838505692,"output_voltage_V":65.16876127594412,"fault_status":{"cin":true,"inductor":true,"cout":false}}

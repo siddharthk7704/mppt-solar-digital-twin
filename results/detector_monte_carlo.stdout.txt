@@ -1,0 +1,33 @@
+{
+  "experiment": "300-trial synthetic residual-detector Monte Carlo (not converter-plant Monte Carlo)",
+  "seed": 20261207,
+  "total_trials": 300,
+  "false_alarm_trials": 0,
+  "per_fault": {
+    "Cin_fault": {
+      "trials": 100,
+      "detected": 100,
+      "missed": 0,
+      "detection_rate_percent": 100.0,
+      "mean_confirmation_windows": 3,
+      "false_alarm_trials": 0
+    },
+    "L_degradation": {
+      "trials": 100,
+      "detected": 100,
+      "missed": 0,
+      "detection_rate_percent": 100.0,
+      "mean_confirmation_windows": 3,
+      "false_alarm_trials": 0
+    },
+    "Cout_fault": {
+      "trials": 100,
+      "detected": 100,
+      "missed": 0,
+      "detection_rate_percent": 100.0,
+      "mean_confirmation_windows": 3,
+      "false_alarm_trials": 0
+    }
+  },
+  "limitations": "Residual distributions and fault offsets are synthetic test fixtures. These results validate detector logic under the specified separable signatures; they do not establish physical fault-detection accuracy."
+}
